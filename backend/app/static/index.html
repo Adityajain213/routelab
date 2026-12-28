@@ -1,0 +1,2334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="RouteLab multi camera vehicle route reconstruction, sighting timeline analysis, and road corridor verification.">
+<meta property="og:title" content="RouteLab Vehicle Route Reconstruction">
+<meta property="og:description" content="Reconstruct ordered vehicle trajectories across urban camera corridors with road geometry alignment.">
+<title>RouteLab · Vehicle Route Reconstruction</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181818'/%3E%3Cpath d='M8 22a3 3 0 1 0 0 .01M24 10a3 3 0 1 0 0 .01M11 22h5a4 4 0 0 0 0-8h-1a4 4 0 0 1 0-8h6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<style>
+:root {
+  /* Allowed B4 Dark Surface Colors Only */
+  --bg-canvas: #000000;
+  --bg-obsidian: #131209;
+  --bg-surface: #181818;
+  --bg-card: #1F1F1F;
+  --bg-elevated: #272727;
+  --bg-border: #313131;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #B3B3B3;
+  --text-muted: #8A8A8A;
+  --text-dim: rgba(255, 255, 255, 0.30);
+
+  /* Semantic Telemetry Accents (Text / Dots / Map Markers only, zero background gradients) */
+  --accent-ok: #7BD89E;
+  --accent-info: #8BB8FF;
+  --accent-warn: #F0B866;
+  --accent-err: #F08A8A;
+
+  /* B2 Exact Spacing Scale */
+  --space-0: 0px;
+  --space-25: 2px;
+  --space-50: 4px;
+  --space-75: 8px;
+  --space-100: 12px;
+  --space-200: 16px;
+  --space-300: 24px;
+  --space-400: 32px;
+  --space-500: 40px;
+  --space-600: 48px;
+  --space-700: 64px;
+  --space-800: 80px;
+  --space-900: 96px;
+
+  /* B3 Tailwind Radii */
+  --radius-sm: 2px;
+  --radius: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  /* B7 Weighted Ease Curve */
+  --ease-weighted: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* B1 Font Stack */
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  font-style: normal;
+}
+
+html, body {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-canvas); }
+::-webkit-scrollbar-thumb { background: var(--bg-border); border-radius: var(--radius-full); }
+
+/* B1 Named Typography Styles (Strict Tailwind Scale, capped at 600/700, zero arbitrary sizes) */
+.heading-1 { font-size: 3.75rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; margin: 0; }
+.heading-3 { font-size: 2.25rem; line-height: 40px; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; margin: 0; }
+.heading-4 { font-size: 1.875rem; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+.heading-5 { font-size: 1.5rem; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+.heading-6 { font-size: 1.25rem; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
+
+.title-1 { font-size: 1.25rem; line-height: 28px; font-weight: 500; text-wrap: balance; margin: 0; }
+.title-2 { font-size: 1.125rem; line-height: 28px; font-weight: 500; text-wrap: balance; margin: 0; }
+.title-3 { font-size: 1rem; line-height: 24px; font-weight: 500; text-wrap: balance; margin: 0; }
+.title-4 { font-size: 0.875rem; line-height: 20px; font-weight: 500; text-wrap: balance; margin: 0; }
+.title-5 { font-size: 0.75rem; line-height: 16px; font-weight: 500; text-wrap: balance; margin: 0; }
+
+.body-1 { font-size: 1rem; line-height: 24px; font-weight: 600; text-wrap: pretty; }
+.body-2 { font-size: 1rem; line-height: 24px; font-weight: 500; text-wrap: pretty; }
+.body-3 { font-size: 1rem; line-height: 24px; font-weight: 400; text-wrap: pretty; }
+.body-4 { font-size: 0.875rem; line-height: 20px; font-weight: 600; text-wrap: pretty; }
+.body-5 { font-size: 0.875rem; line-height: 20px; font-weight: 500; text-wrap: pretty; }
+.body-6 { font-size: 0.875rem; line-height: 20px; font-weight: 400; text-wrap: pretty; }
+
+.button-lg { font-size: 1.125rem; line-height: 28px; font-weight: 600; }
+.button-md { font-size: 1rem; line-height: 24px; font-weight: 600; }
+.button-sm { font-size: 0.875rem; line-height: 20px; font-weight: 600; }
+.button-xsm { font-size: 0.75rem; line-height: 16px; font-weight: 600; }
+
+.caption-1 { font-size: 0.875rem; line-height: 20px; font-weight: 500; text-wrap: pretty; }
+.caption-2 { font-size: 0.875rem; line-height: 20px; font-weight: 400; text-wrap: pretty; }
+.caption-3 { font-size: 0.75rem; line-height: 16px; font-weight: 600; text-wrap: pretty; }
+.caption-4 { font-size: 0.75rem; line-height: 16px; font-weight: 500; text-wrap: pretty; }
+.caption-5 { font-size: 0.75rem; line-height: 16px; font-weight: 400; text-wrap: pretty; }
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Accessibility Skip Link */
+.skip-link {
+  position: fixed;
+  top: var(--space-200);
+  left: var(--space-200);
+  z-index: 200;
+  padding: var(--space-75) var(--space-100);
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 300ms var(--ease-weighted);
+}
+.skip-link:focus { transform: translateY(0); }
+
+:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Keyframes (transform and opacity only) */
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 200ms !important;
+    transform: none !important;
+  }
+}
+
+/* B7 Resting Floating Navigation Bar */
+.nav-float-wrap {
+  position: fixed;
+  top: var(--space-200);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+}
+
+.floating-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  padding: var(--space-75) var(--space-100);
+  background: rgba(24, 24, 24, 0.84);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-2xl);
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-75);
+  color: var(--text-primary);
+  text-decoration: none;
+  padding: var(--space-50) var(--space-75);
+  border-radius: var(--radius-lg);
+  white-space: nowrap;
+}
+
+.nav-items {
+  display: flex;
+  align-items: center;
+  gap: var(--space-50);
+  padding: var(--space-50);
+  background: var(--bg-obsidian);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+}
+
+.nav-btn {
+  padding: var(--space-75) var(--space-100);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 300ms var(--ease-weighted), background-color 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.nav-btn:hover { color: var(--text-primary); background: var(--bg-elevated); }
+.nav-btn:active { transform: scale(0.98); }
+.nav-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-color: var(--bg-border);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-75);
+}
+
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-75);
+  padding: var(--space-75) var(--space-100);
+  background: var(--bg-obsidian);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+.health-dot.ok { background: var(--accent-ok); animation: pulseDot 2.8s var(--ease-weighted) infinite; }
+.health-dot.degraded { background: var(--accent-warn); }
+
+.history-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-75);
+  padding: var(--space-75) var(--space-100);
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.history-toggle-btn:hover { background: var(--bg-elevated); }
+.history-toggle-btn:active { transform: scale(0.98); }
+
+.count-badge {
+  padding: var(--space-25) var(--space-75);
+  background: var(--bg-elevated);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+}
+
+/* Mobile Menu Button (animated lines with base curve) */
+.menu-toggle {
+  display: none;
+  width: 36px;
+  height: 36px;
+  padding: var(--space-75);
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-50);
+  transition: background-color 300ms var(--ease-weighted);
+}
+.menu-line {
+  width: 16px;
+  height: 2px;
+  background: var(--text-primary);
+  border-radius: var(--radius-full);
+  transition: transform 500ms var(--ease-weighted), opacity 300ms var(--ease-weighted);
+}
+.menu-toggle[aria-expanded="true"] .menu-line:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.menu-toggle[aria-expanded="true"] .menu-line:nth-child(2) { opacity: 0; }
+.menu-toggle[aria-expanded="true"] .menu-line:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+/* Mobile Full Height Nav Drawer */
+.mobile-menu-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(24, 24, 24, 0.94);
+  backdrop-filter: blur(20px);
+  padding: var(--space-900) var(--space-300) var(--space-400);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-16px);
+  transition: opacity 500ms var(--ease-weighted), transform 500ms var(--ease-weighted);
+}
+.mobile-menu-panel.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.mobile-menu-link {
+  padding: var(--space-200);
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 500ms var(--ease-weighted), transform 500ms var(--ease-weighted), background-color 300ms var(--ease-weighted);
+}
+.mobile-menu-panel.open .mobile-menu-link {
+  opacity: 1;
+  transform: translateY(0);
+}
+.mobile-menu-panel.open .mobile-menu-link:nth-child(1) { transition-delay: 0ms; }
+.mobile-menu-panel.open .mobile-menu-link:nth-child(2) { transition-delay: 60ms; }
+.mobile-menu-panel.open .mobile-menu-link:nth-child(3) { transition-delay: 120ms; }
+.mobile-menu-panel.open .mobile-menu-link:nth-child(4) { transition-delay: 180ms; }
+.mobile-menu-panel.open .mobile-menu-link:nth-child(5) { transition-delay: 240ms; }
+
+@media (max-width: 960px) {
+  .nav-items, .health-pill { display: none; }
+  .menu-toggle { display: inline-flex; }
+}
+
+/* Recent Runs Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms var(--ease-weighted);
+  z-index: 80;
+}
+.drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+.history-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 340px;
+  max-width: 92vw;
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-2xl) var(--space-0) var(--space-0) var(--radius-2xl);
+  padding: var(--space-300);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-200);
+  transform: translateX(100%);
+  transition: transform 500ms var(--ease-weighted);
+  z-index: 90;
+}
+.history-drawer.open { transform: translateX(0); }
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-75);
+}
+
+.history-item {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-100);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.history-item:hover { background: var(--bg-elevated); transform: translateY(-2px); }
+.history-item:active { transform: scale(0.98); }
+.history-item.active { background: var(--bg-elevated); border-color: var(--text-primary); }
+
+/* Main Workspace Shell */
+.main-shell {
+  width: 100%;
+  max-width: 1360px;
+  margin: var(--space-0) auto;
+  padding: var(--space-900) var(--space-300) var(--space-600);
+}
+
+/* B5 Hero Header Section */
+.hero-header {
+  max-width: 680px;
+  margin-bottom: var(--space-400);
+}
+.hero-gradient-title {
+  background: linear-gradient(90deg, #FFFFFF 0%, #9B9B9B 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-sub {
+  margin-top: var(--space-100);
+  color: var(--text-secondary);
+  max-width: 680px;
+}
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Scroll Reveal (B7 IntersectionObserver) */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 700ms var(--ease-weighted), transform 700ms var(--ease-weighted);
+}
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Grid Systems (B2 Exact Spacing) */
+.query-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.75fr;
+  gap: var(--space-300);
+  align-items: start;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-300); }
+.grid-explorer { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: var(--space-300); }
+.grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-100); }
+
+@media (max-width: 1080px) {
+  .query-grid, .grid-2, .grid-explorer { grid-template-columns: 1fr; }
+  .grid-6 { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 640px) {
+  .main-shell { padding: var(--space-900) var(--space-200) var(--space-500); }
+  .grid-6 { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Cards & Nested Radius Formula: Outer 16px, Inner pad 16px -> nested cards 8px when gap 8px */
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-300);
+  margin-bottom: var(--space-300);
+}
+
+.panel-tight {
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-75);
+  margin-bottom: var(--space-300);
+}
+
+.panel-inner {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-200);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-100);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-200);
+}
+
+.kpi-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-200);
+  transition: background-color 300ms var(--ease-weighted), transform 500ms var(--ease-weighted);
+}
+.kpi-tile:hover { background: var(--bg-elevated); transform: translateY(-2px); }
+
+/* Upload / Preview Stage (16px panel -> 8px dropzone -> 4px image) */
+.target-stage {
+  background: var(--bg-obsidian);
+  border: 1px dashed var(--bg-border);
+  border-radius: var(--radius-lg);
+  min-height: 220px;
+  padding: var(--space-200);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 300ms var(--ease-weighted), border-color 300ms var(--ease-weighted);
+}
+.target-stage:hover, .target-stage.dragover {
+  background: var(--bg-card);
+  border-color: var(--text-primary);
+}
+.target-stage img {
+  max-height: 200px;
+  max-width: 100%;
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+label.field-label {
+  display: block;
+  margin: var(--space-200) var(--space-0) var(--space-75);
+  color: var(--text-secondary);
+}
+
+select {
+  width: 100%;
+  padding: var(--space-100);
+  background: var(--bg-obsidian);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  font-family: inherit;
+  transition: border-color 300ms var(--ease-weighted);
+}
+select:hover { border-color: var(--text-muted); }
+
+/* Main Buttons (B2: 8px vertical, 12px horizontal) */
+.btn-primary {
+  width: 100%;
+  padding: var(--space-75) var(--space-100);
+  margin-top: var(--space-200);
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius-lg);
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-75);
+  transition: background-color 300ms var(--ease-weighted), opacity 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+.btn-secondary {
+  padding: var(--space-75) var(--space-100);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-75);
+  transition: background-color 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.btn-secondary:hover { background: var(--bg-elevated); }
+.btn-secondary:active { transform: scale(0.98); }
+.btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+.pill-bar { display: flex; gap: var(--space-75); flex-wrap: wrap; }
+.pill-btn {
+  padding: var(--space-50) var(--space-100);
+  border-radius: var(--radius);
+  border: 1px solid var(--bg-border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 300ms var(--ease-weighted), color 300ms var(--ease-weighted), transform 300ms var(--ease-weighted);
+}
+.pill-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.pill-btn:active { transform: scale(0.98); }
+.pill-btn.active {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--bg-canvas);
+}
+
+/* Inline Alert / Error (B9: Never window.alert()) */
+.inline-alert {
+  margin-top: var(--space-100);
+  padding: var(--space-100);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--accent-err);
+  color: var(--accent-err);
+  display: none;
+}
+.inline-alert.visible { display: block; }
+
+.progress-wrap {
+  margin-top: var(--space-200);
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-100);
+  display: none;
+}
+.progress-wrap.visible { display: block; }
+.progress-track {
+  height: 4px;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  margin-top: var(--space-75);
+}
+.progress-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--text-primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 500ms var(--ease-weighted);
+}
+
+/* Sample Gallery & Loading Skeleton (B3 nested radii: panel 16 -> card 8 (pad 4) -> img 4) */
+.samples-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--space-100);
+  max-height: 512px;
+  overflow-y: auto;
+  padding: var(--space-25);
+}
+
+.skeleton-tile {
+  height: 152px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  animation: skeletonPulse 1.4s var(--ease-weighted) infinite;
+}
+
+.sample-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-50);
+  cursor: pointer;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  transition: background-color 300ms var(--ease-weighted), border-color 300ms var(--ease-weighted), transform 500ms var(--ease-weighted);
+}
+.sample-tile:hover {
+  background: var(--bg-elevated);
+  transform: translateY(-2px);
+}
+.sample-tile:active { transform: scale(0.98); }
+.sample-tile.selected {
+  background: var(--bg-elevated);
+  border-color: var(--text-primary);
+}
+
+.sample-thumb-wrap {
+  width: 100%;
+  height: 84px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: var(--space-75);
+  background: var(--bg-obsidian);
+}
+.sample-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 500ms var(--ease-weighted);
+}
+.sample-tile:hover .sample-thumb-wrap img { transform: scale(1.04); }
+
+.sample-meta { padding: var(--space-50); }
+.sample-badge {
+  display: inline-block;
+  padding: var(--space-25) var(--space-75);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  border: 1px solid var(--bg-border);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-50);
+}
+.sample-badge.bench { color: var(--accent-ok); }
+
+/* Map Containers */
+#map, #cmpMap {
+  height: 480px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--bg-border);
+  position: relative;
+  background: var(--bg-obsidian);
+}
+.leaflet-container { background: var(--bg-obsidian) !important; font-family: inherit; }
+.leaflet-tile-pane { filter: invert(93%) brightness(85%) contrast(92%) saturate(20%); }
+.leaflet-control-attribution { background: rgba(24, 24, 24, 0.85) !important; color: var(--text-muted) !important; }
+.leaflet-control-attribution a { color: var(--text-secondary) !important; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--bg-border);
+}
+
+/* Timeline & Candidates (B4: All around border, no single-sided border) */
+.timeline-box {
+  list-style: none;
+  margin: var(--space-0);
+  padding-left: var(--space-0);
+  max-height: 480px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+.timeline-entry {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-200);
+  transition: background-color 300ms var(--ease-weighted);
+}
+.timeline-entry:hover { background: var(--bg-elevated); }
+
+.mini-bars { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-100); margin-top: var(--space-75); }
+.mini-bar-label { color: var(--text-secondary); display: flex; justify-content: space-between; margin-bottom: var(--space-50); }
+.mini-bar-track { height: 4px; background: var(--bg-obsidian); border-radius: var(--radius-full); overflow: hidden; }
+.mini-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: var(--radius-full);
+  transform-origin: left center;
+  transition: transform 500ms var(--ease-weighted);
+}
+
+.candidate-card {
+  background: var(--bg-card);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-100);
+  margin-bottom: var(--space-75);
+}
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: var(--space-100); text-align: left; border-bottom: 1px solid var(--bg-border); }
+th { color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.badge {
+  display: inline-block;
+  padding: var(--space-25) var(--space-75);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  border: 1px solid var(--bg-border);
+}
+.badge-gt { color: var(--accent-ok); }
+.badge-real { color: var(--accent-info); }
+
+.status-badge {
+  display: inline-block;
+  padding: var(--space-25) var(--space-75);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  border: 1px solid var(--bg-border);
+}
+.status-match { color: var(--accent-ok); }
+.status-missed { color: var(--accent-err); }
+.status-extra { color: var(--accent-warn); }
+
+.legend-item { display: flex; align-items: center; gap: var(--space-75); color: var(--text-secondary); }
+.legend-dot { width: 8px; height: 8px; border-radius: var(--radius-full); display: inline-block; }
+
+/* Map Pins */
+.cam-marker-wrap { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); cursor: pointer; }
+.cam-pin-bubble {
+  width: 24px; height: 24px; border-radius: var(--radius-full);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--bg-canvas);
+  border: 2px solid var(--text-primary);
+  position: relative;
+}
+.cam-pin-bubble.pin-start { background: var(--accent-ok); width: 32px; height: 32px; }
+.cam-pin-bubble.pin-mid { background: var(--text-primary); }
+.cam-pin-bubble.pin-end { background: var(--accent-warn); width: 28px; height: 28px; }
+.cam-pin-tag {
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-border);
+  color: var(--text-primary);
+  padding: var(--space-25) var(--space-75);
+  border-radius: var(--radius);
+  margin-top: var(--space-50);
+  white-space: nowrap;
+}
+.cam-badge-tag {
+  position: absolute; top: -14px;
+  padding: var(--space-25) var(--space-50);
+  border-radius: var(--radius);
+  border: 1px solid var(--bg-canvas);
+}
+.badge-start-tag { background: var(--accent-ok); color: var(--bg-canvas); }
+.badge-end-tag { background: var(--accent-warn); color: var(--bg-canvas); }
+.road-arrow-marker { display: flex; align-items: center; justify-content: center; color: var(--text-primary); pointer-events: none; }
+
+/* B11 Mandatory Tagline Reveal Section */
+.tagline-section {
+  padding: var(--space-700) var(--space-0) var(--space-500);
+  max-width: 680px;
+}
+.reveal-word {
+  display: inline-block;
+  color: var(--text-dim);
+  transition: color 600ms var(--ease-weighted);
+}
+.reveal-word.lit {
+  color: var(--text-primary);
+}
+
+/* B10 Workspace Footer */
+.site-footer {
+  border-top: 1px solid var(--bg-border);
+  padding: var(--space-300) var(--space-0) var(--space-400);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-200);
+  color: var(--text-muted);
+}
+.footer-links { display: flex; gap: var(--space-200); }
+.footer-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  padding: var(--space-50) var(--space-75);
+  border-radius: var(--radius);
+  transition: color 300ms var(--ease-weighted), background-color 300ms var(--ease-weighted);
+}
+.footer-link:hover { color: var(--text-primary); background: var(--bg-surface); }
+
+/* Empty / Getting Started State (B9) */
+.empty-composed {
+  padding: var(--space-400);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* Info Modal (for Privacy & Terms B10) */
+.info-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-200);
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms var(--ease-weighted);
+}
+.info-dialog.open { opacity: 1; pointer-events: auto; }
+.info-dialog-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-surface);
+  border: 1px solid var(--bg-border);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-300);
+  transform: translateY(16px);
+  transition: transform 500ms var(--ease-weighted);
+}
+.info-dialog.open .info-dialog-card { transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<a href="#mainWorkspace" class="skip-link button-sm">Skip to content</a>
+
+<!-- Floating Top Navigation (B7 + B6 Phosphor Icons) -->
+<div class="nav-float-wrap">
+  <nav class="floating-nav" aria-label="Primary workspace navigation">
+    <a href="#mainWorkspace" class="brand-link" onclick="showTab('query'); return false;">
+      <!-- Phosphor Graph / Path icon -->
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="60" cy="196" r="24"></circle>
+        <circle cx="196" cy="60" r="24"></circle>
+        <path d="M84 196h44a40 40 0 0 0 0-80h-16a40 40 0 0 1 0-80h60"></path>
+      </svg>
+      <span class="title-4">RouteLab</span>
+    </a>
+
+    <div class="nav-items" role="tablist">
+      <button type="button" role="tab" class="nav-btn button-sm active" id="btn-query" onclick="showTab('query')">Query target</button>
+      <button type="button" role="tab" class="nav-btn button-sm" id="btn-explorer" onclick="showTab('explorer')">Reconstructed route</button>
+      <button type="button" role="tab" class="nav-btn button-sm" id="btn-comparison" onclick="showTab('comparison')">GT comparison</button>
+      <button type="button" role="tab" class="nav-btn button-sm" id="btn-analytics" onclick="showTab('analytics')">Corridor analytics</button>
+    </div>
+
+    <div class="nav-actions">
+      <button type="button" class="history-toggle-btn button-sm" onclick="toggleHistoryDrawer(true)" aria-label="Open recent runs">
+        <!-- Phosphor ClockCounterClockwise -->
+        <svg width="16" height="16" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="71.8 99.7 31.8 99.7 31.8 59.7"></polyline>
+          <path d="M65.8 190.2a88 88 0 1 0 0-124.4l-34 33.9"></path>
+          <polyline points="128 80 128 128 168 152"></polyline>
+        </svg>
+        <span>Runs</span>
+        <span class="count-badge caption-3 mono" id="historyCount">0</span>
+      </button>
+
+      <div class="health-pill caption-4" id="healthPill">
+        <span class="health-dot" id="healthDot"></span>
+        <span id="healthText">Checking</span>
+      </div>
+
+      <button type="button" class="menu-toggle" id="mobileMenuBtn" aria-label="Toggle navigation menu" aria-expanded="false" onclick="toggleMobileMenu()">
+        <span class="menu-line"></span>
+        <span class="menu-line"></span>
+        <span class="menu-line"></span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- Full Height Mobile Navigation Drawer (B7) -->
+<div class="mobile-menu-panel" id="mobileMenuPanel" aria-hidden="true">
+  <button type="button" class="mobile-menu-link title-3" onclick="showTab('query'); toggleMobileMenu(false);">Query target</button>
+  <button type="button" class="mobile-menu-link title-3" onclick="showTab('explorer'); toggleMobileMenu(false);">Reconstructed route</button>
+  <button type="button" class="mobile-menu-link title-3" onclick="showTab('comparison'); toggleMobileMenu(false);">GT comparison</button>
+  <button type="button" class="mobile-menu-link title-3" onclick="showTab('analytics'); toggleMobileMenu(false);">Corridor analytics</button>
+  <button type="button" class="mobile-menu-link title-3" onclick="toggleMobileMenu(false); toggleHistoryDrawer(true);">Recent runs</button>
+</div>
+
+<!-- Recent Runs Slide Drawer -->
+<div class="drawer-backdrop" id="historyBackdrop" onclick="toggleHistoryDrawer(false)"></div>
+<aside class="history-drawer" id="historyDrawer" aria-label="Recent runs history">
+  <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:var(--space-100); border-bottom:1px solid var(--bg-border);">
+    <h2 class="heading-6">Recent runs</h2>
+    <div style="display:flex; gap:var(--space-75);">
+      <button type="button" class="btn-secondary button-xsm" onclick="loadHistory()">Refresh</button>
+      <button type="button" class="btn-secondary button-xsm" onclick="toggleHistoryDrawer(false)">Close</button>
+    </div>
+  </div>
+  <div class="history-list" id="historyList">
+    <div class="empty-composed caption-2">No saved searches yet. Select a vehicle crop to start.</div>
+  </div>
+</aside>
+
+<main class="main-shell" id="mainWorkspace">
+  <!-- B5 Hero Header Section -->
+  <header class="hero-header reveal-section">
+    <h1 class="heading-4 hero-gradient-title" id="viewTitle">
+      Reconstruct vehicle paths<br>across city intersections
+    </h1>
+    <p class="body-6 hero-sub" id="viewSubtitle">
+      Upload a vehicle photo or pick a camera sample to trace chronological road transitions across verified feeds.
+    </p>
+  </header>
+
+  <!-- TAB 1: QUERY TARGET (No GT Reference dropdown, No Execution Cost table) -->
+  <div class="tab-content active" id="tab-query">
+    <div class="query-grid">
+      <section class="panel reveal-section" aria-labelledby="sampleLibHeading">
+        <div class="panel-header">
+          <h2 class="heading-6" id="sampleLibHeading">Vehicle sample library</h2>
+          <div class="pill-bar" id="scenarioFilterBar"></div>
+        </div>
+        <div class="samples-grid" id="sampleCardsGrid">
+          <div class="skeleton-tile" aria-hidden="true"></div>
+          <div class="skeleton-tile" aria-hidden="true"></div>
+          <div class="skeleton-tile" aria-hidden="true"></div>
+          <div class="skeleton-tile" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="panel reveal-section" aria-labelledby="launchHeading">
+        <div class="panel-header">
+          <h2 class="heading-6" id="launchHeading">Target and launch</h2>
+          <span class="caption-3 mono" id="chosenFileName" style="color:var(--accent-ok);"></span>
+        </div>
+
+        <form id="searchForm" novalidate>
+          <div class="target-stage" id="dropzone" tabindex="0" role="button" aria-label="Upload or replace target vehicle photo" onclick="document.getElementById('imgFile').click()">
+            <img id="imgPreview" src="" alt="Selected target vehicle crop" style="display:none;">
+            <div id="previewHelp">
+              <!-- Phosphor UploadSimple -->
+              <svg width="24" height="24" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:var(--space-75); color:var(--text-secondary);" aria-hidden="true">
+                <polyline points="86 82 128 40 170 82"></polyline>
+                <line x1="128" y1="152" x2="128" y2="40"></line>
+                <path d="M216 152v56a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8v-56"></path>
+              </svg>
+              <div class="body-5">Drop vehicle photo or click to upload</div>
+              <div class="caption-5" style="color:var(--text-muted); margin-top:var(--space-50);">Supports PNG, JPG, and WebP crops</div>
+            </div>
+            <div class="caption-5" style="color:var(--text-muted); margin-top:var(--space-75);">Click or drop image to replace</div>
+            <input type="file" id="imgFile" accept="image/*" style="display:none;" onchange="onFileChosen(event)">
+          </div>
+
+          <label for="startCamSelect" class="field-label title-4">Starting camera</label>
+          <select id="startCamSelect" class="body-6" required></select>
+
+          <button type="submit" class="btn-primary button-md" id="runSearchBtn">
+            <!-- Phosphor MagnifyingGlass -->
+            <svg width="16" height="16" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="112" cy="112" r="80"></circle>
+              <line x1="168.6" y1="168.6" x2="224" y2="224"></line>
+            </svg>
+            <span>Reconstruct vehicle route</span>
+          </button>
+        </form>
+
+        <div class="inline-alert caption-2" id="formAlert" role="alert"></div>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-75);">
+            <span id="statusAlert" class="caption-1" aria-live="polite"></span>
+            <button type="button" class="btn-secondary button-xsm" id="clearTrackingBtn" style="display:none;" onclick="clearActiveTracking()">Stop</button>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 2: RECONSTRUCTED ROUTE -->
+  <div class="tab-content" id="tab-explorer">
+    <section class="panel reveal-section">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-100);">
+        <div>
+          <div class="caption-4" style="color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">Predicted trajectory</div>
+          <div id="routeSummaryText" class="title-3" style="color:var(--text-primary); margin-top:var(--space-50);">No route loaded yet.</div>
+        </div>
+        <div style="display:flex; gap:var(--space-75); align-items:center; flex-wrap:wrap;">
+          <span class="badge badge-real caption-3" id="terminationBadge" style="display:none;">Ready</span>
+          <button type="button" class="btn-secondary button-sm" id="refreshRoadBtn" onclick="refreshRoadRoute()">Refresh road path</button>
+          <button type="button" class="btn-secondary button-sm" onclick="fitMapBounds()">Fit route</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-explorer">
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Road route map</h2>
+          <div style="display:flex; gap:var(--space-200);">
+            <label class="caption-4" style="display:flex; align-items:center; gap:var(--space-75); cursor:pointer; color:var(--text-secondary);">
+              <input type="checkbox" id="toggleLabels" checked onchange="toggleLabels(this.checked)"> Labels
+            </label>
+            <label class="caption-4" style="display:flex; align-items:center; gap:var(--space-75); cursor:pointer; color:var(--text-secondary);">
+              <input type="checkbox" id="toggleArrows" checked onchange="toggleArrows(this.checked)"> Arrows
+            </label>
+          </div>
+        </div>
+        <div id="map"></div>
+      </section>
+
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Sighting timeline</h2>
+        </div>
+        <ul class="timeline-box" id="timelineList">
+          <li class="empty-composed caption-2">Submit a query to view chronological camera sightings.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Candidate scoring</h2>
+          <div class="pill-bar" id="candFilterBar">
+            <button type="button" class="pill-btn caption-3 active" onclick="setCandidateFilter('all', this)">All</button>
+            <button type="button" class="pill-btn caption-3" onclick="setCandidateFilter('accepted', this)">Accepted</button>
+            <button type="button" class="pill-btn caption-3" onclick="setCandidateFilter('rejected', this)">Rejected</button>
+          </div>
+        </div>
+        <div id="candidatesDisplay" style="max-height:280px; overflow-y:auto;">
+          <div class="empty-composed caption-2">No candidates scored yet.</div>
+        </div>
+      </section>
+
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Camera coverage</h2>
+        </div>
+        <div id="workAvoidedMetrics" class="caption-1" style="margin-bottom:var(--space-100); color:var(--text-secondary);"></div>
+        <div id="windowsMatrix" class="panel-inner" style="display:flex; flex-wrap:wrap; gap:var(--space-75); max-height:240px; overflow-y:auto;"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 3: GT COMPARISON -->
+  <div class="tab-content" id="tab-comparison">
+    <section class="panel reveal-section">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-100); gap:var(--space-100); flex-wrap:wrap;">
+        <div>
+          <h2 id="gtVehicleTitle" class="heading-6">Ground truth comparison</h2>
+          <p id="gtVehicleDesc" class="caption-2" style="margin:var(--space-50) var(--space-0) var(--space-0); color:var(--text-muted);">Run a sample vehicle to inspect route alignment.</p>
+          <p id="gtTimingNotice" hidden class="caption-4" style="color:var(--accent-warn); margin:var(--space-75) var(--space-0) var(--space-0);"></p>
+          <p id="gtElapsedNotice" hidden class="caption-5" style="color:var(--text-muted); margin:var(--space-50) var(--space-0) var(--space-0);"></p>
+        </div>
+        <span class="badge badge-gt caption-3" id="gtMatchBadge">Pending</span>
+      </div>
+
+      <p id="routeErrors" class="caption-2" aria-live="polite" style="color:var(--text-secondary); margin:var(--space-0) var(--space-0) var(--space-200);">No reference loaded for current query.</p>
+      <div class="grid-6">
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Route difference</span>
+          <div class="heading-5 mono" id="gtDiffPct" style="margin-top:var(--space-50);">0.0%</div>
+          <div class="caption-5" style="color:var(--text-muted);" id="gtDiffSub">Awaiting run</div>
+        </div>
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Sequence accuracy</span>
+          <div class="heading-5 mono" id="gtAccuracy" style="margin-top:var(--space-50);">0.0%</div>
+          <div class="caption-5" style="color:var(--text-muted);">Order aware LCS</div>
+        </div>
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Camera recall</span>
+          <div class="heading-5 mono" id="gtRecall" style="color:var(--accent-info); margin-top:var(--space-50);">0%</div>
+          <div class="caption-5" style="color:var(--text-muted);" id="gtRecallFraction">Matched / Total</div>
+        </div>
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Precision</span>
+          <div class="heading-5 mono" id="gtPrecision" style="color:var(--accent-ok); margin-top:var(--space-50);">0%</div>
+          <div class="caption-5" style="color:var(--text-muted);">Matched / Predicted</div>
+        </div>
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Camera distance</span>
+          <div class="title-2 mono" id="gtDistance" style="margin-top:var(--space-50);">Unavailable</div>
+          <div class="caption-5" style="color:var(--text-muted);" id="gtDistDiffSub">Two cameras minimum</div>
+        </div>
+        <div class="kpi-tile">
+          <span class="caption-3" style="color:var(--text-muted);">Sequence status</span>
+          <div class="title-4 mono" id="gtExactMatch" style="margin-top:var(--space-75);">Pending</div>
+          <div class="caption-5" style="color:var(--text-muted);">Trajectory order</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Reference vs predicted map</h2>
+          <button type="button" class="btn-secondary button-sm" onclick="fitCmpMapBounds()">Fit map</button>
+        </div>
+        <div id="cmpMap"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:var(--space-100); flex-wrap:wrap; gap:var(--space-100);">
+          <div style="display:flex; gap:var(--space-200);">
+            <div class="legend-item caption-4"><span class="legend-dot" style="background:var(--accent-ok);"></span> Reference rings</div>
+            <div class="legend-item caption-4"><span class="legend-dot" style="background:var(--text-primary);"></span> Predicted hops</div>
+          </div>
+          <label class="caption-4" style="display:flex; align-items:center; gap:var(--space-75); cursor:pointer;">
+            <input type="checkbox" id="toggleCmpGtRings" checked onchange="toggleCmpGtLayer(this.checked)"> Show rings
+          </label>
+        </div>
+      </section>
+
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Hop alignment</h2>
+        </div>
+        <div style="max-height:480px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th class="caption-3">Hop</th>
+                <th class="caption-3">Ground truth</th>
+                <th class="caption-3">Predicted</th>
+                <th class="caption-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="hopComparisonBody" class="body-6">
+              <tr><td colspan="4" style="color:var(--text-muted);">Run a query to compare hops.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TAB 4: CORRIDOR ANALYTICS -->
+  <div class="tab-content" id="tab-analytics">
+    <div class="grid-2">
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Search cost metrics</h2>
+          <span id="analyticsStatus" class="caption-4" aria-live="polite" style="color:var(--text-muted);">No active run</span>
+        </div>
+        <table>
+          <thead><tr><th class="caption-3">Metric</th><th class="caption-3">Value</th></tr></thead>
+          <tbody id="analyticsRows" class="body-6"></tbody>
+        </table>
+      </section>
+
+      <section class="panel reveal-section">
+        <div class="panel-header">
+          <h2 class="heading-6">Stage timings</h2>
+        </div>
+        <table>
+          <thead><tr><th class="caption-3">Stage</th><th class="caption-3">Duration</th><th class="caption-3">Detail</th></tr></thead>
+          <tbody id="stageRows" class="body-6">
+            <tr><td colspan="3" style="color:var(--text-muted);">Run a search to inspect pipeline timings.</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <!-- B11 Mandatory Word-by-Word Tagline Reveal Section -->
+  <section class="tagline-section" aria-label="Core capability statement">
+    <p class="heading-3" id="taglineReveal" style="max-width:680px;">
+      Every sighting ordered strictly forward in time.<br>
+      Every turn guided along connected city corridors.
+    </p>
+  </section>
+
+  <!-- B10 Ship Footer -->
+  <footer class="site-footer caption-5">
+    <span>RouteLab Corridor Analytics Workspace</span>
+    <div class="footer-links">
+      <button type="button" class="footer-link caption-4" onclick="openInfoDialog('Privacy notice', 'All vehicle query crops, search telemetry, and route results remain local to this workspace database.')">Privacy</button>
+      <button type="button" class="footer-link caption-4" onclick="openInfoDialog('Usage terms', 'RouteLab provides computer vision route inference and offline benchmark evaluation for local traffic analysis.')">Terms</button>
+    </div>
+  </footer>
+</main>
+
+<!-- B10 Legal Info Dialog -->
+<div class="info-dialog" id="infoDialog" role="dialog" aria-modal="true" aria-labelledby="infoDialogTitle">
+  <div class="info-dialog-card">
+    <div class="panel-header">
+      <h2 class="heading-6" id="infoDialogTitle">Workspace notice</h2>
+      <button type="button" class="btn-secondary button-xsm" onclick="closeInfoDialog()">Close</button>
+    </div>
+    <p class="body-6" id="infoDialogBody" style="color:var(--text-secondary); margin:0;"></p>
+  </div>
+</div>
+
+<script>
+const API = '/api/v1';
+let uploadedFile = null;
+let selectedVehicle = null;
+let selectionVersion = 0;
+
+let leafletMap = null;
+let routePolylineCasing = null;
+let routePolylineCore = null;
+let recMarkerLayers = [];
+let arrowMarkerLayers = [];
+let latestRouteCoords = [];
+
+let cmpLeafletMap = null;
+let cmpRoutePolylineCore = null;
+let cmpRecMarkerLayers = [];
+let cmpGtMarkerLayers = [];
+let cmpRouteCoords = [];
+
+const camerasMap = {};
+let latestQueryId = null;
+let loadedCandidatesFor = null;
+let latestCandidates = [];
+let candidateFilter = 'all';
+let latestGtData = null;
+let latestRouteData = null;
+let latestObsData = [];
+let samples = [];
+let activeScenarioFilter = 'ALL';
+
+/* B7 IntersectionObserver Scroll Reveals + B11 Word-by-Word Tagline Reveal */
+const revealObserver = typeof IntersectionObserver !== 'undefined'
+  ? new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 })
+  : null;
+
+function observeReveals() {
+  document.querySelectorAll('.reveal-section').forEach(el => {
+    if (revealObserver) revealObserver.observe(el);
+    else el.classList.add('is-visible');
+  });
+}
+
+function initTaglineReveal() {
+  const container = document.getElementById('taglineReveal');
+  if (!container) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lines = container.innerHTML.split('<br>');
+  container.replaceChildren();
+  const spans = [];
+
+  lines.forEach((lineText, idx) => {
+    const clean = lineText.replace(/<[^>]+>/g, '').trim();
+    clean.split(/\s+/).filter(Boolean).forEach((word, wIdx) => {
+      const span = document.createElement('span');
+      span.className = 'reveal-word' + (reduced ? ' lit' : '');
+      span.textContent = word;
+      spans.push(span);
+      container.append(span);
+      if (wIdx < clean.split(/\s+/).length - 1) container.append(document.createTextNode(' '));
+    });
+    if (idx < lines.length - 1) container.append(document.createElement('br'));
+  });
+
+  if (reduced || typeof IntersectionObserver === 'undefined') {
+    spans.forEach(s => s.classList.add('lit'));
+    return;
+  }
+
+  let lit = false;
+  const wordObserver = new IntersectionObserver((entries) => {
+    if (entries.some(e => e.isIntersecting) && !lit) {
+      lit = true;
+      spans.forEach((span, idx) => {
+        setTimeout(() => span.classList.add('lit'), Math.min(idx * 55, 700));
+      });
+      wordObserver.disconnect();
+    }
+  }, { threshold: 0.25 });
+  wordObserver.observe(container);
+}
+
+function toggleMobileMenu(forceState) {
+  const btn = document.getElementById('mobileMenuBtn');
+  const panel = document.getElementById('mobileMenuPanel');
+  const next = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+  panel.classList.toggle('open', next);
+  panel.setAttribute('aria-hidden', String(!next));
+  btn.setAttribute('aria-expanded', String(next));
+}
+
+function toggleHistoryDrawer(open) {
+  document.getElementById('historyDrawer').classList.toggle('open', open);
+  document.getElementById('historyBackdrop').classList.toggle('open', open);
+}
+
+function openInfoDialog(title, body) {
+  document.getElementById('infoDialogTitle').textContent = title;
+  document.getElementById('infoDialogBody').textContent = body;
+  document.getElementById('infoDialog').classList.add('open');
+}
+
+function closeInfoDialog() {
+  document.getElementById('infoDialog').classList.remove('open');
+}
+
+function showInlineError(message) {
+  const el = document.getElementById('formAlert');
+  el.textContent = message || '';
+  el.classList.toggle('visible', Boolean(message));
+}
+
+async function jsonRequest(url, options) {
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) {
+    const err = new Error(typeof data.detail === 'string' ? data.detail : 'Request failed');
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+function renderScenarioFilters() {
+  const bar = document.getElementById('scenarioFilterBar');
+  const scenarios = ['ALL', ...new Set(samples.map(s => s.reference.scenario))];
+  bar.replaceChildren();
+  scenarios.forEach(sc => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill-btn caption-3' + (activeScenarioFilter === sc ? ' active' : '');
+    btn.textContent = sc === 'ALL' ? `All (${samples.length})` : sc;
+    btn.addEventListener('click', () => {
+      activeScenarioFilter = sc;
+      renderScenarioFilters();
+      renderSampleCards();
+    });
+    bar.append(btn);
+  });
+}
+
+function renderSampleCards() {
+  const container = document.getElementById('sampleCardsGrid');
+  container.replaceChildren();
+  const filtered = samples.filter(s => activeScenarioFilter === 'ALL' || s.reference.scenario === activeScenarioFilter);
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-composed caption-2';
+    empty.textContent = 'No vehicle samples matched this filter.';
+    container.append(empty);
+    return;
+  }
+
+  filtered.forEach(sample => {
+    const index = samples.indexOf(sample);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sample-tile' + (selectedVehicle?.vehicle_id === sample.id ? ' selected' : '');
+    button.addEventListener('click', () => selectSample(index));
+
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'sample-thumb-wrap';
+    const image = document.createElement('img');
+    image.src = sample.url;
+    image.alt = sample.name;
+    thumbWrap.append(image);
+
+    const meta = document.createElement('div');
+    meta.className = 'sample-meta';
+
+    const badge = document.createElement('span');
+    badge.className = 'sample-badge caption-4' + (sample.benchmark ? ' bench' : '');
+    const startIdx = sample.reference.sequence.indexOf(sample.startCam);
+    const count = startIdx >= 0 ? sample.reference.sequence.length - startIdx : sample.reference.sequence.length;
+    badge.textContent = `${sample.reference.scenario} · ${count} cams`;
+
+    const name = document.createElement('div');
+    name.className = 'caption-3';
+    name.style.cssText = 'color:var(--text-primary); margin-bottom:var(--space-25);';
+    name.textContent = sample.name;
+
+    const camera = document.createElement('div');
+    camera.className = 'caption-5 mono';
+    camera.style.color = 'var(--text-muted)';
+    camera.textContent = sample.startCam;
+
+    meta.append(badge, name, camera);
+    button.append(thumbWrap, meta);
+    container.append(button);
+  });
+}
+
+async function selectSample(idx) {
+  const s = samples[idx];
+  if (!s) return;
+  const version = ++selectionVersion;
+  uploadedFile = null;
+  selectedVehicle = s.reference;
+  showInlineError('');
+  document.getElementById('startCamSelect').value = s.startCam;
+  renderSampleCards();
+
+  try {
+    const resp = await fetch(s.url);
+    if (!resp.ok) throw new Error('Sample image is unavailable.');
+    const blob = await resp.blob();
+    if (version !== selectionVersion) return;
+    uploadedFile = new File([blob], `${s.id}.jpg`, { type: 'image/jpeg' });
+    document.getElementById('chosenFileName').textContent = `${(blob.size / 1024).toFixed(1)} KB`;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      if (version !== selectionVersion) return;
+      const preview = document.getElementById('imgPreview');
+      preview.src = evt.target.result;
+      preview.style.display = 'block';
+      document.getElementById('previewHelp').style.display = 'none';
+    };
+    reader.readAsDataURL(uploadedFile);
+  } catch (err) {
+    if (version === selectionVersion) showInlineError(err.message);
+  }
+}
+
+function handleSelectedFile(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    showInlineError('Upload failed. Choose a PNG, JPG, or WebP image file.');
+    return;
+  }
+  showInlineError('');
+  ++selectionVersion;
+  selectedVehicle = null;
+  renderSampleCards();
+  uploadedFile = file;
+  document.getElementById('chosenFileName').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    const preview = document.getElementById('imgPreview');
+    preview.src = evt.target.result;
+    preview.style.display = 'block';
+    document.getElementById('previewHelp').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function onFileChosen(e) { handleSelectedFile(e.target.files[0]); }
+
+const dropzone = document.getElementById('dropzone');
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleSelectedFile(e.dataTransfer.files[0]);
+});
+dropzone.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    document.getElementById('imgFile').click();
+  }
+});
+
+function setStatus(message, pct = null, showClear = false) {
+  const wrap = document.getElementById('progressWrap');
+  wrap.classList.toggle('visible', Boolean(message));
+  document.getElementById('statusAlert').textContent = message;
+  document.getElementById('clearTrackingBtn').style.display = showClear ? 'inline-block' : 'none';
+  if (pct !== null) {
+    const ratio = Math.max(0, Math.min(100, pct)) / 100;
+    document.getElementById('progressBar').style.transform = `scaleX(${ratio})`;
+  }
+}
+
+function clearActiveTracking() {
+  localStorage.removeItem('routelabActiveQuery');
+  setStatus('Tracking stopped. Ready for a new search.', 0, false);
+  const btn = document.getElementById('runSearchBtn');
+  btn.disabled = false;
+  btn.querySelector('span').textContent = 'Reconstruct vehicle route';
+}
+
+function showTab(id) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  const tabEl = document.getElementById('tab-' + id);
+  tabEl?.classList.add('active');
+  document.getElementById('btn-' + id)?.classList.add('active');
+  tabEl?.querySelectorAll('.reveal-section').forEach(el => el.classList.add('is-visible'));
+
+  const headers = {
+    query: ['Reconstruct vehicle paths<br>across city intersections', 'Upload a vehicle photo or pick a camera sample to trace chronological road transitions across verified feeds.'],
+    explorer: ['Inspect predicted corridor<br>and camera sightings', 'Inspect road mapped paths, chronological timestamps, appearance scoring, and camera coverage.'],
+    comparison: ['Verify ordered sequence<br>against ground truth', 'Compare reconstructed camera order, travel distance, and missing or extra intersections.'],
+    analytics: ['Examine pipeline frames<br>and execution stages', 'Review processed camera counts, refinement frame usage, and per stage timing.'],
+  };
+  const [titleHtml, sub] = headers[id] || headers.query;
+  document.getElementById('viewTitle').innerHTML = titleHtml;
+  document.getElementById('viewSubtitle').textContent = sub;
+
+  if (id === 'explorer') {
+    if (latestQueryId && loadedCandidatesFor !== latestQueryId) loadCandidates(latestQueryId);
+    if (leafletMap) setTimeout(() => { leafletMap.invalidateSize(); fitMapBounds(); }, 220);
+  }
+  if (id === 'comparison') {
+    initCmpMap();
+    setTimeout(() => { if (cmpLeafletMap) { cmpLeafletMap.invalidateSize(); fitCmpMapBounds(); } }, 220);
+  }
+}
+
+function mapAvailable(id) {
+  if (typeof L !== 'undefined') return true;
+  const el = document.getElementById(id);
+  el.style.cssText = 'height:auto; min-height:120px; padding:var(--space-200); display:flex; align-items:center; justify-content:center; color:var(--text-muted);';
+  el.textContent = 'Map layer unavailable offline. Sighting sequence and telemetry remain below.';
+  return false;
+}
+
+function initMap() {
+  if (leafletMap || !mapAvailable('map')) return;
+  const first = Object.values(camerasMap).find(c => c.latitude != null && c.longitude != null);
+  leafletMap = L.map('map').setView(first ? [first.latitude, first.longitude] : [0, 0], first ? 12 : 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: 'OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(leafletMap);
+}
+
+function initCmpMap() {
+  if (cmpLeafletMap || !mapAvailable('cmpMap')) return;
+  const first = Object.values(camerasMap).find(c => c.latitude != null && c.longitude != null);
+  cmpLeafletMap = L.map('cmpMap').setView(first ? [first.latitude, first.longitude] : [0, 0], first ? 12 : 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: 'OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(cmpLeafletMap);
+  if (latestRouteData || latestGtData) renderCmpMap(latestRouteData, latestObsData, latestGtData);
+}
+
+function fitMapBounds() {
+  if (!leafletMap) return;
+  if (routePolylineCore) leafletMap.fitBounds(routePolylineCore.getBounds(), { padding: [40, 40] });
+  else if (latestRouteCoords.length) leafletMap.fitBounds(L.latLngBounds(latestRouteCoords), { padding: [40, 40] });
+}
+
+function fitCmpMapBounds() {
+  if (!cmpLeafletMap) return;
+  if (cmpRoutePolylineCore) cmpLeafletMap.fitBounds(cmpRoutePolylineCore.getBounds(), { padding: [40, 40] });
+  else if (cmpRouteCoords.length) cmpLeafletMap.fitBounds(L.latLngBounds(cmpRouteCoords), { padding: [40, 40] });
+}
+
+async function loadHealth() {
+  try {
+    const h = await jsonRequest(API + '/health');
+    const dot = document.getElementById('healthDot');
+    dot.className = 'health-dot ' + (h.status === 'ok' ? 'ok' : 'degraded');
+    document.getElementById('healthText').textContent = `${h.unique_camera_ids} cameras · ${h.available_feeds} feeds`;
+  } catch (_) {
+    document.getElementById('healthText').textContent = 'Offline';
+  }
+}
+
+async function loadHistory() {
+  const list = document.getElementById('historyList');
+  try {
+    const queries = await jsonRequest(API + '/queries');
+    document.getElementById('historyCount').textContent = queries.length;
+    list.replaceChildren();
+    if (!queries.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-composed caption-2';
+      empty.textContent = 'No saved searches yet. Select a vehicle crop to start.';
+      list.append(empty);
+      return;
+    }
+    queries.slice(0, 12).forEach(q => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item' + (latestQueryId === q.query_id ? ' active' : '');
+      const obs = q.result?.observations || [];
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
+      const camSpan = document.createElement('span');
+      camSpan.className = 'caption-3 mono';
+      camSpan.textContent = q.starting_camera_id || q.query_id;
+      const stSpan = document.createElement('span');
+      stSpan.className = 'caption-3';
+      stSpan.style.color = q.status === 'completed' ? 'var(--accent-ok)' : (q.status === 'failed' ? 'var(--accent-err)' : 'var(--accent-info)');
+      stSpan.textContent = q.status === 'completed' ? `${obs.length} hops` : q.status;
+      top.append(camSpan, stSpan);
+
+      const sub = document.createElement('div');
+      sub.className = 'caption-5 mono';
+      sub.style.cssText = 'color:var(--text-muted); margin-top:var(--space-50);';
+      const gtAcc = q.result?.gt_comparison?.has_ground_truth ? ` · GT ${q.result.gt_comparison.sequence_accuracy_pct}%` : '';
+      sub.textContent = `${q.query_id.slice(0, 8)}${gtAcc}`;
+      btn.append(top, sub);
+      btn.addEventListener('click', async () => {
+        await displayQueryResult(q.query_id);
+        toggleHistoryDrawer(false);
+        showTab('explorer');
+        loadHistory();
+      });
+      list.append(btn);
+    });
+  } catch (_) {}
+}
+
+async function init() {
+  observeReveals();
+  initTaglineReveal();
+  loadHealth();
+  loadHistory();
+  try {
+    const [references, cameras] = await Promise.all([
+      jsonRequest(API + '/gt-routes'),
+      jsonRequest(API + '/cameras'),
+    ]);
+    const select = document.getElementById('startCamSelect');
+    cameras.forEach(cam => {
+      camerasMap[cam.camera_id] = cam;
+      select.add(new Option(`${cam.camera_id} · ${cam.road_reference}`, cam.camera_id));
+    });
+
+    samples = references
+      .flatMap(ref => {
+        if (ref.source !== 'cityflow_annotations' || !ref.crop_url?.startsWith('/app/samples/')) return [];
+        const startCam = ref.photo_camera || ref.start_camera;
+        if (!camerasMap[startCam] || !ref.sequence.includes(startCam)) return [];
+        return [{ id: ref.vehicle_id, reference: ref, name: ref.name, startCam, url: ref.crop_url, benchmark: Boolean(ref.benchmark) }];
+      })
+      .sort((a, b) => Number(b.benchmark) - Number(a.benchmark) ||
+        (b.reference.sequence.length - b.reference.sequence.indexOf(b.startCam)) -
+        (a.reference.sequence.length - a.reference.sequence.indexOf(a.startCam)));
+
+    renderScenarioFilters();
+    renderSampleCards();
+    if (samples.length) selectSample(0);
+  } catch (err) {
+    showInlineError(err.message);
+  }
+
+  initMap();
+  const activeQuery = localStorage.getItem('routelabActiveQuery');
+  if (activeQuery) {
+    try { await monitorQuery(activeQuery); }
+    catch (err) {
+      localStorage.removeItem('routelabActiveQuery');
+      showInlineError(err.message);
+    }
+  }
+}
+
+document.getElementById('searchForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showInlineError('');
+  const activeQuery = localStorage.getItem('routelabActiveQuery');
+  if (activeQuery) {
+    try {
+      const state = await jsonRequest(`${API}/queries/${encodeURIComponent(activeQuery)}`);
+      if (['queued', 'running'].includes(state.status)) {
+        await monitorQuery(activeQuery);
+        return;
+      }
+      localStorage.removeItem('routelabActiveQuery');
+    } catch (_) {
+      localStorage.removeItem('routelabActiveQuery');
+    }
+  }
+  if (!uploadedFile) {
+    showInlineError('Select a sample vehicle or upload an image file before starting a search.');
+    return;
+  }
+
+  const btn = document.getElementById('runSearchBtn');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = 'Reconstructing route';
+  setStatus('Scanning camera feeds', 8, true);
+
+  const formData = new FormData();
+  formData.append('image', uploadedFile);
+  formData.append('background', 'true');
+  const startCam = document.getElementById('startCamSelect').value;
+  formData.append('starting_camera_id', startCam);
+  if (selectedVehicle?.sequence.includes(startCam)) {
+    formData.append('gt_vehicle_id', selectedVehicle.vehicle_id);
+  }
+
+  try {
+    const query = await jsonRequest(API + '/queries', { method: 'POST', body: formData });
+    localStorage.setItem('routelabActiveQuery', query.query_id);
+    await monitorQuery(query.query_id);
+  } catch (err) {
+    showInlineError(err.message);
+    setStatus('', 0, false);
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = 'Reconstruct vehicle route';
+  }
+});
+
+async function monitorQuery(queryId) {
+  const button = document.getElementById('runSearchBtn');
+  button.disabled = true;
+  button.querySelector('span').textContent = 'Reconstructing route';
+  let failures = 0;
+
+  try {
+    while (true) {
+      let state;
+      try {
+        state = await jsonRequest(`${API}/queries/${encodeURIComponent(queryId)}`);
+        failures = 0;
+      } catch (err) {
+        if (err.status === 404) {
+          localStorage.removeItem('routelabActiveQuery');
+          throw new Error('Saved search expired. Select a photo to run a new search.');
+        }
+        if (++failures >= 3) {
+          localStorage.removeItem('routelabActiveQuery');
+          throw new Error(`Connection lost while tracking ${queryId}. Retry the search.`);
+        }
+        await new Promise(r => setTimeout(r, 1000));
+        continue;
+      }
+
+      if (!['queued', 'running'].includes(state.status)) {
+        if (localStorage.getItem('routelabActiveQuery') === queryId) {
+          localStorage.removeItem('routelabActiveQuery');
+        }
+        const result = await displayQueryResult(queryId);
+        loadHistory();
+        if (!result.observations?.length) {
+          throw new Error(result.error || 'No confident sightings detected in camera feeds.');
+        }
+        const msg = state.status === 'failed'
+          ? `${result.error || 'Search stopped early.'} Partial sightings saved.`
+          : result.termination?.reason === 'BUDGET_EXHAUSTED'
+            ? 'Partial route saved within frame budget.'
+            : 'Route reconstruction complete.';
+        setStatus(msg, 100, false);
+        showTab('explorer');
+        return;
+      }
+
+      const cost = state.cost_metrics || {};
+      const maxF = state.budget?.max_frames || 4800;
+      const pct = Math.max(10, Math.min(95, Math.round(((cost.frames_processed || 0) / maxF) * 100) + 10));
+      setStatus(
+        `${state.stage || 'Preparing'} · ${cost.frames_processed || 0} frames · ${cost.cameras_processed || 0} cams · ${Math.floor(state.elapsed_seconds || 0)} s`,
+        pct,
+        true
+      );
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  } finally {
+    button.disabled = false;
+    button.querySelector('span').textContent = 'Reconstruct vehicle route';
+  }
+}
+
+async function refreshRoadRoute() {
+  if (!latestQueryId) return;
+  const btn = document.getElementById('refreshRoadBtn');
+  btn.disabled = true;
+  try {
+    await jsonRequest(`${API}/queries/${encodeURIComponent(latestQueryId)}/refresh-route`, { method: 'POST' });
+    await displayQueryResult(latestQueryId);
+  } catch (err) {
+    document.getElementById('routeSummaryText').textContent += ` · ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function setCandidateFilter(filter, btnEl) {
+  candidateFilter = filter;
+  document.querySelectorAll('#candFilterBar .pill-btn').forEach(b => b.classList.remove('active'));
+  btnEl?.classList.add('active');
+  renderCandidateBreakdowns(latestCandidates);
+}
+
+async function loadCandidates(queryId) {
+  try {
+    const resCands = await jsonRequest(`${API}/queries/${queryId}/candidates`);
+    loadedCandidatesFor = queryId;
+    latestCandidates = resCands.candidates || [];
+    renderCandidateBreakdowns(latestCandidates);
+  } catch (_) {}
+}
+
+async function displayQueryResult(queryId) {
+  const [resResult, resRoute, resWindows, resGt] = await Promise.all([
+    jsonRequest(`${API}/queries/${queryId}/results`),
+    jsonRequest(`${API}/queries/${queryId}/route`),
+    jsonRequest(`${API}/queries/${queryId}/windows`),
+    jsonRequest(`${API}/queries/${queryId}/gt-comparison`),
+  ]);
+
+  const termBadge = document.getElementById('terminationBadge');
+  if (resResult.termination?.reason) {
+    termBadge.style.display = 'inline-block';
+    termBadge.textContent = resResult.termination.reason;
+  } else {
+    termBadge.style.display = 'none';
+  }
+
+  latestQueryId = queryId;
+  loadedCandidatesFor = null;
+  latestGtData = resGt;
+  latestRouteData = resRoute;
+  latestObsData = resResult.observations || [];
+
+  renderRouteMap(resRoute, latestObsData);
+  renderTimeline(latestObsData);
+  renderWindowsGrid(resWindows);
+  renderGtScorecard(resGt);
+  renderHopComparisonTable(resGt ? resGt.hop_comparison : []);
+  if (cmpLeafletMap) renderCmpMap(resRoute, latestObsData, resGt);
+  renderAnalytics(resResult, resWindows);
+  if (document.getElementById('tab-explorer').classList.contains('active')) {
+    loadCandidates(queryId);
+  }
+  return resResult;
+}
+
+function renderRouteMap(route, observations) {
+  const summaryEl = document.getElementById('routeSummaryText');
+  summaryEl.textContent = route?.camera_sequence?.join(' → ') || 'No route available.';
+  if (!leafletMap) return;
+
+  recMarkerLayers.forEach(m => leafletMap.removeLayer(m));
+  arrowMarkerLayers.forEach(m => leafletMap.removeLayer(m));
+  if (routePolylineCasing) leafletMap.removeLayer(routePolylineCasing);
+  if (routePolylineCore) leafletMap.removeLayer(routePolylineCore);
+  recMarkerLayers = [];
+  arrowMarkerLayers = [];
+  latestRouteCoords = [];
+  routePolylineCasing = null;
+  routePolylineCore = null;
+
+  if (route?.geometry?.type === 'LineString') {
+    const latlngs = route.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+    latestRouteCoords = latlngs;
+    routePolylineCasing = L.polyline(latlngs, { color: '#313131', weight: 8, opacity: 0.65 }).addTo(leafletMap);
+    routePolylineCore = L.polyline(latlngs, { color: '#FFFFFF', weight: 4, opacity: 0.95 }).addTo(leafletMap);
+
+    if (latlngs.length >= 2) {
+      const step = Math.max(12, Math.floor(latlngs.length / 10));
+      for (let k = Math.floor(step / 2); k < latlngs.length - 1; k += step) {
+        const p1 = latlngs[k];
+        const p2 = latlngs[k + 1];
+        const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / Math.PI;
+        const icon = L.divIcon({
+          className: 'road-arrow-marker',
+          html: `<div style="transform: rotate(${angle}deg);" class="caption-3">➤</div>`,
+          iconSize: [20, 20],
+          iconAnchor: [10, 10],
+        });
+        arrowMarkerLayers.push(L.marker(p1, { icon, interactive: false }).addTo(leafletMap));
+      }
+    }
+    const distKm = (route.distance_m / 1000).toFixed(2);
+    const durTxt = route.duration_s == null ? 'duration unavailable' : `${(route.duration_s / 60).toFixed(1)} min`;
+    summaryEl.textContent = `${(route.camera_sequence || []).join(' → ')} (${distKm} km, ${durTxt})`;
+  }
+
+  const desc = route?.kind?.startsWith('inferred_') ? 'Road following geometry' : (route?.warning || '');
+  if (desc) summaryEl.textContent += ` · ${desc}`;
+
+  const total = observations.length;
+  observations.forEach((obs, idx) => {
+    if (obs.latitude == null || obs.longitude == null) return;
+    latestRouteCoords.push([obs.latitude, obs.longitude]);
+    const isStart = idx === 0;
+    const isEnd = idx === total - 1 && total > 1;
+    const pinClass = isStart ? 'pin-start' : (isEnd ? 'pin-end' : 'pin-mid');
+    const badgeHtml = isStart
+      ? '<span class="cam-badge-tag badge-start-tag caption-3">START</span>'
+      : (isEnd ? '<span class="cam-badge-tag badge-end-tag caption-3">END</span>' : '');
+    const camShort = obs.camera_id.split('/')[1] || obs.camera_id;
+    const icon = L.divIcon({
+      className: 'cam-marker-wrap',
+      html: `<div class="cam-pin-bubble ${pinClass} caption-3">${badgeHtml}<span>${idx + 1}</span></div><div class="cam-pin-tag cam-tag-lbl caption-4 mono">${camShort}</div>`,
+      iconSize: [36, 48],
+      iconAnchor: [18, 48],
+    });
+    const marker = L.marker([obs.latitude, obs.longitude], { icon }).addTo(leafletMap);
+    const popupEl = document.createElement('div');
+    popupEl.className = 'caption-5';
+    popupEl.style.cssText = 'min-width:190px; color:var(--text-primary);';
+    const header = document.createElement('div');
+    header.className = 'caption-3 mono';
+    header.style.cssText = 'border-bottom:1px solid var(--bg-border); padding-bottom:var(--space-50); margin-bottom:var(--space-50);';
+    header.textContent = `${isStart ? 'Start' : (isEnd ? 'Terminus' : `Hop ${idx + 1}`)} · ${obs.camera_id}`;
+    const details = document.createElement('div');
+    const colorTxt = obs.color_similarity == null ? '' : ` · Color ${(obs.color_similarity * 100).toFixed(1)}%`;
+    details.textContent = `Time: ${obs.timestamp} · ReID: ${(obs.reid_similarity * 100).toFixed(1)}%${colorTxt}`;
+    popupEl.append(header, details);
+    marker.bindPopup(popupEl);
+    recMarkerLayers.push(marker);
+  });
+
+  fitMapBounds();
+  toggleLabels(document.getElementById('toggleLabels').checked);
+  toggleArrows(document.getElementById('toggleArrows').checked);
+}
+
+function toggleLabels(show) {
+  document.querySelectorAll('.cam-tag-lbl').forEach(el => { el.style.display = show ? 'block' : 'none'; });
+}
+
+function toggleArrows(show) {
+  if (!leafletMap) return;
+  arrowMarkerLayers.forEach(m => (show ? m.addTo(leafletMap) : leafletMap.removeLayer(m)));
+}
+
+function renderGtScorecard(gt) {
+  const hasRef = Boolean(gt?.has_ground_truth);
+  document.getElementById('gtMatchBadge').textContent = hasRef ? 'Verified' : 'No reference';
+  document.getElementById('routeErrors').textContent = hasRef
+    ? `Missed: ${gt.missed_cameras.length}${gt.missed_cameras.length ? ` (${gt.missed_cameras.join(', ')})` : ''} · Extra: ${gt.extra_cameras.length}${gt.extra_cameras.length ? ` (${gt.extra_cameras.join(', ')})` : ''}`
+    : 'No reference route selected for comparison.';
+
+  if (!hasRef) {
+    document.getElementById('gtVehicleTitle').textContent = 'Ground truth comparison';
+    document.getElementById('gtVehicleDesc').textContent = gt?.reason || 'Select a sample vehicle to compare sequences.';
+    document.getElementById('gtTimingNotice').hidden = true;
+    document.getElementById('gtElapsedNotice').hidden = true;
+    document.getElementById('gtDiffPct').textContent = '0.0%';
+    document.getElementById('gtDiffSub').textContent = 'Awaiting run';
+    document.getElementById('gtAccuracy').textContent = '0.0%';
+    document.getElementById('gtRecall').textContent = '0%';
+    document.getElementById('gtRecallFraction').textContent = 'Matched / Total';
+    document.getElementById('gtPrecision').textContent = '0%';
+    document.getElementById('gtDistance').textContent = 'Unavailable';
+    document.getElementById('gtDistDiffSub').textContent = 'Two cameras minimum';
+    document.getElementById('gtExactMatch').textContent = 'Pending';
+    return;
+  }
+
+  document.getElementById('gtVehicleTitle').textContent = gt.gt_name;
+  document.getElementById('gtVehicleDesc').textContent = `Reference: ${gt.total_gt_cameras} cameras · Predicted: ${gt.total_reconstructed_cameras} cameras`;
+
+  const diffPct = gt.route_difference_pct ?? Math.max(0, 100 - (gt.sequence_accuracy_pct || 0));
+  const diffEl = document.getElementById('gtDiffPct');
+  diffEl.textContent = `${diffPct.toFixed(1)}%`;
+  diffEl.style.color = diffPct === 0 ? 'var(--accent-ok)' : (diffPct <= 30 ? 'var(--accent-warn)' : 'var(--accent-err)');
+  document.getElementById('gtDiffSub').textContent = diffPct === 0 ? 'Exact match' : `${diffPct.toFixed(1)}% deviation`;
+
+  const acc = gt.sequence_accuracy_pct ?? 0;
+  const accEl = document.getElementById('gtAccuracy');
+  accEl.textContent = `${acc.toFixed(1)}%`;
+  accEl.style.color = acc >= 90 ? 'var(--accent-ok)' : (acc >= 60 ? 'var(--accent-warn)' : 'var(--accent-err)');
+
+  document.getElementById('gtRecall').textContent = `${(gt.recall * 100).toFixed(0)}%`;
+  document.getElementById('gtRecallFraction').textContent = `${gt.matched_count} of ${gt.total_gt_cameras} cams`;
+  document.getElementById('gtPrecision').textContent = `${(gt.precision * 100).toFixed(0)}%`;
+
+  const dist = gt.reconstructed_distance_m;
+  document.getElementById('gtDistance').textContent = dist == null ? 'Unavailable' : `${(dist / 1000).toFixed(2)} km`;
+  if (gt.distance_diff_pct != null && gt.gt_distance_m > 0) {
+    const sign = gt.reconstructed_distance_m >= gt.gt_distance_m ? '+' : 'minus ';
+    document.getElementById('gtDistDiffSub').textContent = `${sign}${gt.distance_diff_pct.toFixed(1)}% vs ${(gt.gt_distance_m / 1000).toFixed(2)} km`;
+  } else {
+    document.getElementById('gtDistDiffSub').textContent = 'Requires two cameras';
+  }
+
+  const outside = (gt.sighting_timing || []).filter(t => t.within_annotation === false).map(t => t.camera_id);
+  const timingNotice = document.getElementById('gtTimingNotice');
+  timingNotice.textContent = outside.length ? `Outside annotation window: ${outside.join(', ')}` : '';
+  timingNotice.hidden = !outside.length;
+
+  const elapsedNotice = document.getElementById('gtElapsedNotice');
+  elapsedNotice.hidden = gt.duration_diff_s == null;
+  if (!elapsedNotice.hidden) {
+    elapsedNotice.textContent = `Observed span: ${gt.reconstructed_duration_s.toFixed(1)} s vs ${gt.gt_duration_s.toFixed(1)} s reference`;
+  }
+
+  const exactEl = document.getElementById('gtExactMatch');
+  exactEl.style.color = gt.exact_sequence_match ? 'var(--accent-ok)' : 'var(--accent-warn)';
+  exactEl.textContent = gt.exact_sequence_match
+    ? (gt.total_gt_cameras > 1 ? 'Exact order' : 'Single cam')
+    : `${gt.matched_count}/${gt.total_gt_cameras} hops`;
+}
+
+function renderHopComparisonTable(hops) {
+  const tbody = document.getElementById('hopComparisonBody');
+  tbody.replaceChildren();
+  if (!hops || !hops.length) {
+    const row = tbody.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 4;
+    cell.style.color = 'var(--text-muted)';
+    cell.textContent = 'No hop data available yet.';
+    return;
+  }
+  for (const hop of hops) {
+    const row = tbody.insertRow();
+    row.insertCell().textContent = `Hop ${hop.hop}`;
+    const c1 = row.insertCell(); c1.className = 'mono'; c1.textContent = hop.ground_truth;
+    const c2 = row.insertCell(); c2.className = 'mono'; c2.textContent = hop.reconstructed;
+    const badge = document.createElement('span');
+    badge.className = 'status-badge caption-3 ' + (hop.status === 'MATCH' ? 'status-match' : hop.status === 'MISSED' ? 'status-missed' : 'status-extra');
+    badge.textContent = hop.status;
+    row.insertCell().append(badge);
+  }
+}
+
+function renderCmpMap(route, observations, gt) {
+  if (!cmpLeafletMap) return;
+  cmpGtMarkerLayers.forEach(m => cmpLeafletMap.removeLayer(m));
+  cmpRecMarkerLayers.forEach(m => cmpLeafletMap.removeLayer(m));
+  if (cmpRoutePolylineCore) cmpLeafletMap.removeLayer(cmpRoutePolylineCore);
+  cmpGtMarkerLayers = [];
+  cmpRecMarkerLayers = [];
+  cmpRouteCoords = [];
+  cmpRoutePolylineCore = null;
+
+  if (gt?.gt_sequence?.length) {
+    const matched = new Set(gt.matched_cameras || []);
+    gt.gt_sequence.forEach((gtCam, idx) => {
+      const cam = camerasMap[gtCam];
+      if (cam?.latitude == null || cam?.longitude == null) return;
+      cmpRouteCoords.push([cam.latitude, cam.longitude]);
+      const ok = matched.has(gtCam);
+      const ring = L.circleMarker([cam.latitude, cam.longitude], {
+        radius: 16,
+        color: ok ? '#7BD89E' : '#F0B866',
+        weight: 2.5,
+        dashArray: '5, 5',
+        fillColor: ok ? '#7BD89E' : '#F0B866',
+        fillOpacity: 0.16,
+      }).addTo(cmpLeafletMap);
+      const label = document.createElement('div');
+      label.textContent = `Ref ${idx + 1}: ${gtCam}${ok ? ' · Match' : ' · Missing'}`;
+      ring.bindTooltip(label, { direction: 'top', offset: [0, -10] });
+      cmpGtMarkerLayers.push(ring);
+    });
+  }
+
+  if (route?.geometry?.type === 'LineString') {
+    const latlngs = route.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+    cmpRouteCoords = cmpRouteCoords.concat(latlngs);
+    cmpRoutePolylineCore = L.polyline(latlngs, { color: '#FFFFFF', weight: 3.5, opacity: 0.9, dashArray: '4, 6' }).addTo(cmpLeafletMap);
+  }
+
+  observations.forEach((obs, idx) => {
+    if (obs.latitude == null || obs.longitude == null) return;
+    cmpRouteCoords.push([obs.latitude, obs.longitude]);
+    const camShort = obs.camera_id.split('/')[1] || obs.camera_id;
+    const icon = L.divIcon({
+      className: 'cam-marker-wrap',
+      html: `<div class="cam-pin-bubble pin-mid caption-3"><span>${idx + 1}</span></div><div class="cam-pin-tag caption-4 mono">${camShort}</div>`,
+      iconSize: [30, 40],
+      iconAnchor: [15, 40],
+    });
+    const marker = L.marker([obs.latitude, obs.longitude], { icon }).addTo(cmpLeafletMap);
+    marker.bindPopup(`Hop ${idx + 1}: ${obs.camera_id} · ${(obs.confidence * 100).toFixed(1)}%`);
+    cmpRecMarkerLayers.push(marker);
+  });
+
+  fitCmpMapBounds();
+  toggleCmpGtLayer(document.getElementById('toggleCmpGtRings').checked);
+}
+
+function toggleCmpGtLayer(show) {
+  if (!cmpLeafletMap) return;
+  cmpGtMarkerLayers.forEach(m => (show ? m.addTo(cmpLeafletMap) : cmpLeafletMap.removeLayer(m)));
+}
+
+function makeMiniBar(labelText, pct, colorVar) {
+  const wrap = document.createElement('div');
+  const head = document.createElement('div');
+  head.className = 'mini-bar-label caption-4';
+  const lbl = document.createElement('span'); lbl.textContent = labelText;
+  const val = document.createElement('span'); val.className = 'mono'; val.textContent = `${pct.toFixed(1)}%`;
+  head.append(lbl, val);
+  const track = document.createElement('div');
+  track.className = 'mini-bar-track';
+  const fill = document.createElement('div');
+  fill.className = 'mini-bar-fill';
+  fill.style.background = colorVar;
+  fill.style.transform = `scaleX(${Math.max(0, Math.min(100, pct)) / 100})`;
+  track.append(fill);
+  wrap.append(head, track);
+  return wrap;
+}
+
+function renderTimeline(observations) {
+  const list = document.getElementById('timelineList');
+  list.replaceChildren();
+  if (!observations.length) {
+    const li = document.createElement('li');
+    li.className = 'empty-composed caption-2';
+    li.textContent = 'No camera matches detected in the search window.';
+    list.append(li);
+    return;
+  }
+  observations.forEach((o, idx) => {
+    const li = document.createElement('li');
+    li.className = 'timeline-entry';
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:var(--space-75);';
+    const title = document.createElement('div');
+    title.className = 'body-4 mono';
+    title.textContent = `Hop ${idx + 1} · ${o.camera_id}`;
+    const conf = document.createElement('span');
+    conf.className = 'badge caption-3 ' + (o.color_rescue ? 'badge-gt' : 'badge-real');
+    conf.textContent = o.color_rescue ? `Color rescue · ${(o.confidence * 100).toFixed(1)}%` : `${(o.confidence * 100).toFixed(1)}%`;
+    top.append(title, conf);
+
+    const meta = document.createElement('div');
+    meta.className = 'caption-5 mono';
+    meta.style.cssText = 'color:var(--text-muted); margin-top:var(--space-50);';
+    const dirTxt = (o.motion_direction || 'unknown').replace(/-/g, ' ');
+    meta.textContent = `${o.timestamp} · ${dirTxt} (${o.motion_px_per_s ?? 0} px/s)`;
+
+    const bars = document.createElement('div');
+    bars.className = 'mini-bars';
+    bars.append(makeMiniBar('ReID', (o.reid_similarity ?? o.confidence) * 100, 'var(--accent-info)'));
+    if (o.color_similarity != null) {
+      bars.append(makeMiniBar('Color', o.color_similarity * 100, 'var(--accent-ok)'));
+    }
+
+    li.append(top, meta, bars);
+    list.append(li);
+  });
+}
+
+function renderCandidateBreakdowns(candidates) {
+  const box = document.getElementById('candidatesDisplay');
+  box.replaceChildren();
+  const filtered = candidates.filter(c =>
+    candidateFilter === 'all' ? true : candidateFilter === 'accepted' ? c.accepted : !c.accepted
+  );
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-composed caption-2';
+    empty.textContent = 'No candidates match the selected filter.';
+    box.append(empty);
+    return;
+  }
+  const sorted = [...filtered].sort((a, b) => b.score - a.score).slice(0, 20);
+  sorted.forEach(cand => {
+    const card = document.createElement('div');
+    card.className = 'candidate-card';
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:var(--space-75);';
+    const title = document.createElement('strong');
+    title.className = 'caption-3 mono';
+    title.textContent = `${cand.camera_id} · ${cand.t_start || 'Time unavailable'}`;
+    const scorePill = document.createElement('span');
+    scorePill.className = 'status-badge caption-3 ' + (cand.accepted ? 'status-match' : 'status-missed');
+    scorePill.textContent = cand.accepted ? `Accepted ${(cand.score * 100).toFixed(1)}%` : `Rejected ${(cand.score * 100).toFixed(1)}%`;
+    top.append(title, scorePill);
+
+    const decision = document.createElement('p');
+    decision.className = 'caption-2';
+    decision.style.cssText = 'margin:var(--space-75) var(--space-0) var(--space-50); color:var(--text-secondary);';
+    const reid = `${(100 * (cand.terms?.reid ?? cand.score)).toFixed(1)}% ReID`;
+    const color = cand.terms?.color == null ? '' : ` · ${(100 * cand.terms.color).toFixed(1)}% Color`;
+    const rescue = cand.terms?.color_rescue ? ' (Color rescue)' : '';
+    decision.textContent = cand.accepted ? `${reid}${color}${rescue}` : `${reid}${color} · ${cand.reject_reason}`;
+    card.append(top, decision);
+
+    if (cand.from_camera) {
+      const ctx = document.createElement('div');
+      ctx.className = 'caption-5 mono';
+      ctx.style.color = 'var(--text-muted)';
+      const interval = cand.delta_seconds == null ? '' : ` · +${cand.delta_seconds.toFixed(2)} s`;
+      const support = cand.transition_support == null ? '' : ` · Support ${cand.transition_support}`;
+      ctx.textContent = `From ${cand.from_camera}${cand.from_timestamp ? ` at ${cand.from_timestamp}` : ''}${interval}${support}`;
+      card.append(ctx);
+    }
+    box.append(card);
+  });
+}
+
+function renderWindowsGrid(data) {
+  const grid = document.getElementById('windowsMatrix');
+  const sum = document.getElementById('workAvoidedMetrics');
+  const w = data.work_avoided_summary || {};
+  sum.textContent = `${w.proposed_cameras ?? 0} of ${w.total_cameras ?? 0} cameras evaluated` +
+    (w.savings_ratio == null
+      ? ''
+      : w.savings_ratio >= 0
+        ? ` · ${(w.savings_ratio * 100).toFixed(1)}% fewer frames than exhaustive scan`
+        : ` · ${(-w.savings_ratio * 100).toFixed(1)}% more frames than baseline`);
+
+  grid.replaceChildren();
+  for (const win of data.windows || []) {
+    const pill = document.createElement('div');
+    const isMatch = win.state === 'processed_match';
+    const isCand = win.state === 'processed_candidate';
+    pill.className = 'caption-4 mono';
+    pill.style.cssText = 'padding:var(--space-50) var(--space-75); border-radius:var(--radius); border:1px solid var(--bg-border); ' + (
+      isMatch
+        ? 'background:var(--bg-elevated); color:var(--accent-ok);'
+        : isCand
+          ? 'background:var(--bg-elevated); color:var(--accent-info);'
+          : 'background:var(--bg-surface); color:var(--text-muted);'
+    );
+    pill.title = `${win.camera_id}: ${win.reason}`;
+    pill.textContent = win.camera_id;
+    grid.append(pill);
+  }
+}
+
+function renderAnalytics(result, windows) {
+  const cost = result.cost_metrics || {};
+  document.getElementById('analyticsStatus').textContent = `${result.status} · ${result.elapsed_seconds ?? '0'} s`;
+  const rows = document.getElementById('analyticsRows');
+  rows.replaceChildren();
+  for (const [label, value] of [
+    ['Cameras evaluated', cost.cameras_processed],
+    ['Frames sampled', cost.frames_processed],
+    ['Refinement frames', cost.refinement_frames],
+    ['Scene baseline frames', windows.work_avoided_summary?.estimated_exhaustive_frames],
+    ['Tracklets generated', cost.tracklets_generated],
+    ['Visual comparisons', cost.reid_comparisons],
+    ['Inference duration (ms)', cost.inference_ms],
+  ]) {
+    const row = rows.insertRow();
+    row.insertCell().textContent = label;
+    const valCell = row.insertCell();
+    valCell.className = 'mono';
+    valCell.textContent = value ?? 'Unavailable';
+  }
+
+  const stageRows = document.getElementById('stageRows');
+  stageRows.replaceChildren();
+  const stages = result.stages || [];
+  if (!stages.length) {
+    const row = stageRows.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = 3;
+    cell.style.color = 'var(--text-muted)';
+    cell.textContent = 'No pipeline stages recorded yet.';
+    return;
+  }
+  for (const st of stages) {
+    const row = stageRows.insertRow();
+    row.insertCell().textContent = `${st.stage_id} · ${st.name}`;
+    const dur = row.insertCell(); dur.className = 'mono'; dur.textContent = `${st.duration_ms} ms`;
+    row.insertCell().textContent = st.message || st.status;
+  }
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
